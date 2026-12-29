@@ -1,6 +1,6 @@
 /* ==========================================================================
    Matias Moya — Portafolio · Interacciones
-   Dirección de arte: pradera al atardecer · vidrio, órbitas y tarjetas suaves
+   Dirección de arte: carbón incandescente · retícula, vidrio y cubos
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,47 +11,42 @@
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(pointer: fine)').matches;
 
-  var SKIES = ['atardecer', 'dia', 'noche'];
-  var THEME_COLOR = { atardecer: '#E3A0C4', dia: '#6FB4E0', noche: '#241C4C' };
+  var TONES = ['ambar', 'cobalto', 'jade'];
 
-  /* ── Selector de cielo: atardecer · día · noche ────────────────────────── */
-  function initSkySwitch() {
-    var box = $('#sky-switch');
+  /* ── Selector de tono: ámbar · cobalto · jade ─────────────────────────── */
+  function initToneSwitch() {
+    var box = $('#tone-switch');
     if (!box) return;
-    var btns = $$('.sky-switch__btn', box);
-    var mark = $('.sky-switch__mark', box);
-    var bloom = $('#bloom');
-    var meta = $('meta[name="theme-color"]');
+    var btns = $$('.tone-switch__btn', box);
+    var wipe = $('#wipe');
     var timer = 0;
 
-    /* Destello con pétalos; el cielo cambia cuando la luz cubre la pantalla */
-    function playBloom(swap) {
-      if (!bloom || reducedMotion) { swap(); return; }
-      bloom.classList.remove('is-on');
-      void bloom.offsetWidth;
-      bloom.classList.add('is-on');
+    /* Persiana de columnas; el tono cambia cuando cubre la pantalla */
+    function playWipe(swap) {
+      if (!wipe || reducedMotion) { swap(); return; }
+      wipe.classList.remove('is-on');
+      void wipe.offsetWidth;
+      wipe.classList.add('is-on');
       clearTimeout(timer);
-      setTimeout(swap, 260);
-      timer = setTimeout(function () { bloom.classList.remove('is-on'); }, 1500);
+      setTimeout(swap, 520);
+      timer = setTimeout(function () { wipe.classList.remove('is-on'); }, 1500);
     }
 
     function apply(btn, animate) {
-      var name = btn.getAttribute('data-sky');
+      var name = btn.getAttribute('data-tone');
       btns.forEach(function (b) {
         var on = b === btn;
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         b.tabIndex = on ? 0 : -1;
       });
-      if (mark) mark.style.transform = 'translateX(' + btns.indexOf(btn) * 100 + '%)';
       function swap() {
         if (btn.getAttribute('aria-checked') !== 'true') return;   // ya se eligió otro
-        root.setAttribute('data-sky', name);
-        if (meta) meta.setAttribute('content', THEME_COLOR[name]);
-        if (animate) document.dispatchEvent(new CustomEvent('skychange'));
+        root.setAttribute('data-tone', name);
+        if (animate) document.dispatchEvent(new CustomEvent('tonechange'));
       }
       if (!animate) { swap(); return; }
-      try { localStorage.setItem('mm-sky', name); } catch (e) { /* sin almacenamiento */ }
-      playBloom(swap);
+      try { localStorage.setItem('mm-tone', name); } catch (e) { /* sin almacenamiento */ }
+      playWipe(swap);
     }
 
     btns.forEach(function (btn, idx) {
@@ -69,11 +64,31 @@
     });
 
     // Sincroniza con lo que dejó theme-init.js
-    var i = SKIES.indexOf(root.getAttribute('data-sky'));
+    var i = TONES.indexOf(root.getAttribute('data-tone'));
     apply(btns[i > -1 ? i : 0], false);
   }
 
-  /* ── Carrusel en arco (sección Perfil) ─────────────────────────────────── */
+  /* ── Menú desplegable ─────────────────────────────────────────────────── */
+  function initMenu() {
+    var btn = $('#menu-btn'), menu = $('#menu');
+    if (!btn || !menu) return;
+    var label = $('span', btn);
+    $$('.nav__links li', menu).forEach(function (li, i) { li.style.setProperty('--i', i); });
+
+    function set(open) {
+      root.classList.toggle('menu-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      label.textContent = open ? 'Cerrar' : 'Menú';
+    }
+    btn.addEventListener('click', function () { set(!root.classList.contains('menu-open')); });
+    menu.addEventListener('click', function (e) { if (e.target.closest('a')) set(false); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.nav')) set(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && root.classList.contains('menu-open')) { set(false); btn.focus(); }
+    });
+  }
+
+  /* ── Carrusel (sección Perfil) ─────────────────────────────────── */
   function initCarousel() {
     var box = $('#carousel');
     if (!box) return;
@@ -192,7 +207,7 @@
         var span = document.createElement('span');
         span.className = 'ch';
         span.style.setProperty('--i', i++);
-        span.textContent = ch;
+        span.textContent = ch === ' ' ? '\u00a0' : ch;
         line.appendChild(span);
       });
     });
@@ -412,12 +427,14 @@
     update();
   }
 
-  /* ── Scroll: barra de progreso, cámara del fondo, botón arriba, nav activo ─────────────────── */
+  /* ── Scroll: barra de progreso, botón arriba, nav activo ─────────────────── */
   function initScroll() {
     var progress = $('#progress');
     var toTop = $('#to-top');
     var sections = $$('main section[id]');
     var links = $$('.nav__links a');
+    var now = $('#nav-now');
+    var nowDefault = now ? now.textContent : '';
     var ticking = false;
 
     function update() {
@@ -431,14 +448,16 @@
       });
 
       if (progress) progress.style.transform = 'scaleX(' + (max > 0 ? y / max : 0) + ')';
-      root.style.setProperty('--p', (max > 0 ? y / max : 0).toFixed(3));
-      root.style.setProperty('--veil-o', Math.min(1, Math.max(0, (y - vh * .15) / (vh * .6))).toFixed(3));
       if (toTop) toTop.classList.toggle('is-visible', y > 500);
       links.forEach(function (a) {
         var active = a.getAttribute('href') === '#' + current;
         a.classList.toggle('is-active', active);
         if (active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
       });
+      if (now) {
+        var here = links.filter(function (a) { return a.classList.contains('is-active'); })[0];
+        now.textContent = here ? '[ ' + here.textContent + ' ]' : nowDefault;
+      }
     }
 
     window.addEventListener('scroll', function () {
@@ -545,7 +564,7 @@
   /* ── Destello al pulsar ────────────────────────────────────────── */
   function initBurst() {
     if (reducedMotion) return;
-    $$('.btn, .to-top, .icon-btn, .sky-switch__btn, .round-btn').forEach(function (b) {
+    $$('.btn, .to-top, .icon-btn, .tone-switch__btn, .round-btn').forEach(function (b) {
       b.addEventListener('click', function (e) {
         var r = b.getBoundingClientRect();
         var s = Math.max(r.width, r.height) / 2;
@@ -632,7 +651,8 @@
     var year = $('#year');
     if (year) year.textContent = new Date().getFullYear();
 
-    initSkySwitch();
+    initToneSwitch();
+    initMenu();
     initCarousel();
     splitHeroTitle();
     initTicker();
