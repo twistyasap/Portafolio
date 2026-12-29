@@ -1,6 +1,6 @@
 /* ==========================================================================
    Matias Moya — Portafolio · Interacciones
-   Dirección de arte: Black Clover · grimorios, círculos mágicos y maná
+   Dirección de arte: pradera al atardecer · vidrio, órbitas y tarjetas suaves
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,251 +11,174 @@
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(pointer: fine)').matches;
 
-  var GRIMOIRES = ['cinco', 'cuatro', 'tres'];
-  var THEME_COLOR = { cinco: '#080807', cuatro: '#0D0404', tres: '#F6EFE0' };
+  var SKIES = ['atardecer', 'dia', 'noche'];
+  var THEME_COLOR = { atardecer: '#E3A0C4', dia: '#6FB4E0', noche: '#241C4C' };
 
-  /* ── Selector de grimorio: 五 cinco · 四 cuatro · 三 tres hojas ─────────── */
-  function initGrimoireSwitch() {
-    var box = $('#grim-switch');
+  /* ── Selector de cielo: atardecer · día · noche ────────────────────────── */
+  function initSkySwitch() {
+    var box = $('#sky-switch');
     if (!box) return;
-    var btns = $$('.grim-switch__btn', box);
-    var mark = $('.grim-switch__mark', box);
-    var cast = $('#spellcast');
-    var heroTag = $('.hero__grim');
+    var btns = $$('.sky-switch__btn', box);
+    var mark = $('.sky-switch__mark', box);
+    var bloom = $('#bloom');
     var meta = $('meta[name="theme-color"]');
-    var castTimer = 0;
+    var timer = 0;
 
-    function checked() { return btns.filter(function (b) { return b.getAttribute('aria-checked') === 'true'; })[0] || btns[0]; }
-
-    function moveMark(btn) {
-      if (!mark) return;
-      mark.style.transform = 'translateX(' + (btn.offsetLeft - mark.offsetLeft) + 'px)';
+    /* Destello con pétalos; el cielo cambia cuando la luz cubre la pantalla */
+    function playBloom(swap) {
+      if (!bloom || reducedMotion) { swap(); return; }
+      bloom.classList.remove('is-on');
+      void bloom.offsetWidth;
+      bloom.classList.add('is-on');
+      clearTimeout(timer);
+      setTimeout(swap, 260);
+      timer = setTimeout(function () { bloom.classList.remove('is-on'); }, 1500);
     }
 
-    /* Conjuro a pantalla completa: página que se da vuelta + círculo mágico */
-    function spellcast() {
-      if (!cast || reducedMotion) return;
-      cast.classList.remove('is-on');
-      void cast.offsetWidth;
-      cast.classList.add('is-on');
-      clearTimeout(castTimer);
-      castTimer = setTimeout(function () { cast.classList.remove('is-on'); }, 1400);
-    }
-
-    function replayTag() {
-      if (!heroTag || reducedMotion) return;
-      heroTag.style.animation = 'none';
-      void heroTag.offsetWidth;
-      heroTag.style.animation = '';
-    }
-
-    function apply(name, btn, announce) {
-      root.setAttribute('data-grimoire', name);
-      try { localStorage.setItem('mm-grimoire', name); } catch (e) { /* sin almacenamiento */ }
-      if (meta && THEME_COLOR[name]) meta.setAttribute('content', THEME_COLOR[name]);
+    function apply(btn, animate) {
+      var name = btn.getAttribute('data-sky');
       btns.forEach(function (b) {
         var on = b === btn;
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         b.tabIndex = on ? 0 : -1;
       });
-      moveMark(btn);
-      if (announce) {
-        spellcast();
-        replayTag();
-        document.dispatchEvent(new CustomEvent('grimoirechange', { detail: { grimoire: name } }));
+      if (mark) mark.style.transform = 'translateX(' + btns.indexOf(btn) * 100 + '%)';
+      function swap() {
+        if (btn.getAttribute('aria-checked') !== 'true') return;   // ya se eligió otro
+        root.setAttribute('data-sky', name);
+        if (meta) meta.setAttribute('content', THEME_COLOR[name]);
+        if (animate) document.dispatchEvent(new CustomEvent('skychange'));
       }
+      if (!animate) { swap(); return; }
+      try { localStorage.setItem('mm-sky', name); } catch (e) { /* sin almacenamiento */ }
+      playBloom(swap);
     }
 
     btns.forEach(function (btn, idx) {
       btn.addEventListener('click', function () {
-        if (btn.getAttribute('aria-checked') === 'true') return;
-        apply(btn.getAttribute('data-grimoire'), btn, true);
+        if (btn.getAttribute('aria-checked') !== 'true') apply(btn, true);
       });
       btn.addEventListener('keydown', function (e) {
-        var next = null;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = btns[(idx + 1) % btns.length];
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = btns[(idx - 1 + btns.length) % btns.length];
-        if (!next) return;
+        var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
         e.preventDefault();
-        apply(next.getAttribute('data-grimoire'), next, true);
+        var next = btns[(idx + step + btns.length) % btns.length];
+        apply(next, true);
         next.focus();
       });
     });
 
-    /* Sincroniza con lo que dejó theme-init.js */
-    var current = root.getAttribute('data-grimoire');
-    if (GRIMOIRES.indexOf(current) === -1) current = 'cinco';
-    var active = btns.filter(function (b) { return b.getAttribute('data-grimoire') === current; })[0] || btns[0];
-    apply(current, active, false);
-
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { moveMark(checked()); });
-    window.addEventListener('resize', function () { moveMark(checked()); });
+    // Sincroniza con lo que dejó theme-init.js
+    var i = SKIES.indexOf(root.getAttribute('data-sky'));
+    apply(btns[i > -1 ? i : 0], false);
   }
 
-  /* ── Grimorio interactivo (sección Perfil) ─────────────────────────────── */
-  function initGrimoire() {
-    var g = $('#grimoire');
-    if (!g) return;
-    var cover = $('#grimoire-open', g);
-    var closeBtn = $('#grimoire-close', g);
-    var tabs = $$('.grimoire__chapter', g);
-    var spells = $$('.spell', g);
-    var flip = $('.grimoire__flip', g);
-    var front = $('.grimoire__flip-front', g);
-    var folio = $('#grimoire-folio', g);
-    var rightPage = $('.grimoire__page--right', g);
-    var narrow = window.matchMedia('(max-width: 760px)');
-    var ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-    var current = 0, busy = false, openTimer = 0;
+  /* ── Carrusel en arco (sección Perfil) ─────────────────────────────────── */
+  function initCarousel() {
+    var box = $('#carousel');
+    if (!box) return;
+    var track = $('.carousel__track', box);
+    var cards = $$('.card', box);
+    var folio = $('#carousel-folio', box);
+    var n = cards.length, current = 0, opened = false;
 
-    if (!cover || !tabs.length || !spells.length) return;
-
-    // Índice de cada conjuro para escalonar su aparición
-    spells.forEach(function (s) {
-      $$('.spell__list li', s).forEach(function (li, i) { li.style.setProperty('--li', i); });
+    cards.forEach(function (c) {
+      $$('.card__list li', c).forEach(function (li, i) { li.style.setProperty('--li', i); });
     });
 
-    /* La afinidad sube de 0 al valor final, como maná que se carga */
-    function countUp(spell) {
-      var el = $('[data-meter]', spell);
-      if (!el) return;
-      var end = +el.getAttribute('data-meter');
-      if (reducedMotion) { el.textContent = end; return; }
-      var t0 = performance.now(), delay = 350, dur = 1100;
+    /* Cada tarjeta se ubica según su distancia (circular) a la activa */
+    function layout() {
+      var gap = Math.max(230, Math.min(370, window.innerWidth * .27));
+      cards.forEach(function (c, i) {
+        var d = (i - current + n) % n;
+        if (d > n / 2) d -= n;
+        var far = Math.abs(d), side = d < 0 ? -1 : 1;
+        var push = opened && far ? 150 : 0;           // la tarjeta abierta aparta a las vecinas
+        c.style.setProperty('--x', d * gap + side * push + 'px');
+        c.style.setProperty('--y', Math.pow(far, 1.5) * 56 + 'px');
+        c.style.setProperty('--rot', d * 13 + 'deg');
+        c.style.setProperty('--s', far ? .82 : 1);
+        c.style.setProperty('--o', far > 1 ? 0 : far ? (opened ? .35 : .8) : 1);
+        c.style.zIndex = 10 - far;
+        c.classList.toggle('is-active', !far);
+        c.classList.toggle('is-open', !far && opened);
+        c.style.pointerEvents = far > 1 ? 'none' : '';
+        $('.card__open', c).setAttribute('aria-expanded', !far && opened ? 'true' : 'false');
+      });
+      if (folio) folio.textContent = (current + 1) + ' / ' + n;
+    }
+
+    /* La afinidad sube de 0 al valor final */
+    function countUp(card) {
+      var el = $('[data-meter]', card), end = +el.getAttribute('data-meter');
+      if (reducedMotion) return;
+      var t0 = performance.now();
       el.textContent = '0';
       (function tick(now) {
-        var p = Math.min(1, Math.max(0, (now - t0 - delay) / dur));
+        var p = Math.min(1, Math.max(0, (now - t0 - 600) / 1100));
         el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
         if (p < 1) requestAnimationFrame(tick);
       })(t0);
     }
 
-    function show(i, animate) {
-      spells.forEach(function (s, k) {
-        var on = k === i;
-        s.hidden = !on;
-        s.classList.remove('is-entering');
-        if (on && animate && !reducedMotion) {
-          void s.offsetWidth;
-          s.classList.add('is-entering');
-          countUp(s);
-        }
-      });
-      tabs.forEach(function (t, k) {
-        var on = k === i;
-        t.setAttribute('aria-selected', on ? 'true' : 'false');
-        t.tabIndex = on ? 0 : -1;
-      });
-      if (folio) folio.textContent = ROMAN[i] + ' / ' + ROMAN[spells.length - 1];
-      current = i;
+    function go(i) {
+      current = (i + n) % n;
+      layout();
+      if (opened) countUp(cards[current]);
     }
-
-    /* Copia estática de un hechizo para pintarla en la hoja que gira */
-    function paint(spell) {
-      if (!front) return;
-      front.textContent = '';
-      var clone = spell.cloneNode(true);
-      clone.removeAttribute('id');
-      clone.removeAttribute('role');
-      clone.removeAttribute('tabindex');
-      clone.removeAttribute('aria-labelledby');
-      clone.hidden = false;
-      clone.classList.remove('is-entering');
-      clone.setAttribute('aria-hidden', 'true');
-      front.appendChild(clone);
-    }
-
-    function go(i, focusTab) {
-      var n = spells.length;
-      i = (i + n) % n;
-      if (i === current || busy) return;
-      var forward = i > current;
-      if (focusTab) tabs[i].focus({ preventScroll: true });
-
-      if (reducedMotion || narrow.matches || !flip) { show(i, true); return; }
-
-      busy = true;
-      flip.classList.remove('is-next', 'is-prev');
-      void flip.offsetWidth;
-
-      if (forward) {
-        // La hoja lleva el hechizo viejo y se levanta: debajo ya está el nuevo
-        paint(spells[current]);
-        show(i, true);
-        flip.classList.add('is-next');
-      } else {
-        // La hoja vuelve desde la izquierda trayendo el hechizo anterior
-        paint(spells[i]);
-        flip.classList.add('is-prev');
-      }
-      setTimeout(function () {
-        if (!forward) show(i, false);
-        flip.classList.remove('is-next', 'is-prev');
-        if (front) front.textContent = '';
-        busy = false;
-      }, 720);
-    }
-
     function open() {
-      if (g.classList.contains('is-open')) return;
-      g.classList.add('is-open');
-      cover.setAttribute('aria-expanded', 'true');
-      if (!reducedMotion) {
-        g.classList.remove('is-opening');
-        void g.offsetWidth;
-        g.classList.add('is-opening');
-        clearTimeout(openTimer);
-        openTimer = setTimeout(function () { g.classList.remove('is-opening'); }, 1900);
-      }
-      setTimeout(function () {
-        show(current, true);
-        tabs[current].focus({ preventScroll: true });
-      }, reducedMotion ? 0 : 520);
+      opened = true;
+      layout();
+      countUp(cards[current]);
+      $('.card__close', cards[current]).focus({ preventScroll: true });
     }
-
     function close() {
-      g.classList.remove('is-open', 'is-opening');
-      cover.setAttribute('aria-expanded', 'false');
-      cover.focus({ preventScroll: true });
+      opened = false;
+      layout();
+      $('.card__open', cards[current]).focus({ preventScroll: true });
     }
 
-    cover.addEventListener('click', open);
-    if (closeBtn) closeBtn.addEventListener('click', close);
-
-    tabs.forEach(function (t, k) {
-      t.addEventListener('click', function () { go(k, false); });
+    var swiped = false;
+    cards.forEach(function (c, i) {
+      c.addEventListener('click', function (e) {
+        if (swiped) return;
+        if (i !== current) { go(i); return; }
+        if (e.target.closest('.card__open')) open();
+        else if (e.target.closest('.card__close')) close();
+      });
     });
-    $$('.grimoire__arrow', g).forEach(function (a) {
-      a.addEventListener('click', function () { go(current + (+a.getAttribute('data-dir')), false); });
+    $$('.round-btn', box).forEach(function (b) {
+      b.addEventListener('click', function () { go(current + (+b.getAttribute('data-dir'))); });
+    });
+    box.addEventListener('keydown', function (e) {
+      var inCard = !!document.activeElement.closest('.card');
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        go(current + (e.key === 'ArrowRight' ? 1 : -1));
+        if (inCard) $(opened ? '.card__close' : '.card__open', cards[current]).focus({ preventScroll: true });
+      } else if (e.key === 'Escape' && opened) close();
     });
 
-    // Teclado: flechas pasan de página, Escape cierra
-    g.addEventListener('keydown', function (e) {
-      if (!g.classList.contains('is-open')) return;
-      var onTab = tabs.indexOf(document.activeElement) > -1;
-      if (e.key === 'ArrowRight' || (onTab && e.key === 'ArrowDown')) { e.preventDefault(); go(current + 1, onTab); }
-      else if (e.key === 'ArrowLeft' || (onTab && e.key === 'ArrowUp')) { e.preventDefault(); go(current - 1, onTab); }
-      else if (onTab && e.key === 'Home') { e.preventDefault(); go(0, true); }
-      else if (onTab && e.key === 'End') { e.preventDefault(); go(spells.length - 1, true); }
-      else if (e.key === 'Escape') { close(); }
+    // Arrastrar o deslizar para pasar de tarjeta
+    var sx = null, sy = 0;
+    track.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; swiped = false; });
+    window.addEventListener('pointerup', function (e) {
+      if (sx === null) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        swiped = true;
+        go(current + (dx < 0 ? 1 : -1));
+        setTimeout(function () { swiped = false; }, 50);
+      }
     });
+    window.addEventListener('pointercancel', function () { sx = null; });
 
-    // Táctil: deslizar sobre la página derecha
-    if (rightPage) {
-      var sx = 0, sy = 0;
-      rightPage.addEventListener('touchstart', function (e) {
-        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-      }, { passive: true });
-      rightPage.addEventListener('touchend', function (e) {
-        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) go(current + (dx < 0 ? 1 : -1), false);
-      }, { passive: true });
-    }
-
-    show(0, false);
+    window.addEventListener('resize', layout);
+    layout();
   }
 
-  /* ── Título del hero: separa letras para la invocación ─────────────────── */
+  /* ── Título del hero: separa letras para animarlas ─────────────────── */
   function splitHeroTitle() {
     var title = $('[data-split]');
     if (!title) return;
@@ -443,7 +366,7 @@
     nums.forEach(function (n) { io.observe(n); });
   }
 
-  /* ── Hechizos: un panel abierto a la vez (mouse, foco o toque) ─────────── */
+  /* ── Servicios: un panel abierto a la vez (mouse, foco o toque) ─────────── */
   function initServices() {
     var items = $$('.service');
     if (!items.length) return;
@@ -458,7 +381,7 @@
     open(items[0]);
   }
 
-  /* ── Proceso: la línea de maná avanza con el scroll ────────────────────── */
+  /* ── Proceso: la línea avanza con el scroll ────────────────────── */
   function initProcess() {
     var process = $('#process');
     if (!process) return;
@@ -489,7 +412,7 @@
     update();
   }
 
-  /* ── Scroll: medidor de maná, botón arriba, nav activo ─────────────────── */
+  /* ── Scroll: barra de progreso, cámara del fondo, botón arriba, nav activo ─────────────────── */
   function initScroll() {
     var progress = $('#progress');
     var toTop = $('#to-top');
@@ -508,6 +431,8 @@
       });
 
       if (progress) progress.style.transform = 'scaleX(' + (max > 0 ? y / max : 0) + ')';
+      root.style.setProperty('--p', (max > 0 ? y / max : 0).toFixed(3));
+      root.style.setProperty('--veil-o', Math.min(1, Math.max(0, (y - vh * .15) / (vh * .6))).toFixed(3));
       if (toTop) toTop.classList.toggle('is-visible', y > 500);
       links.forEach(function (a) {
         var active = a.getAttribute('href') === '#' + current;
@@ -548,7 +473,7 @@
     window.addEventListener('scroll', clearRects, { passive: true });
     window.addEventListener('resize', clearRects);
 
-    // Aura de maná que sigue al cursor
+    // Luz que sigue al cursor
     var aura = $('.aura');
     if (aura) {
       window.addEventListener('mousemove', perFrame(function (e) {
@@ -617,10 +542,10 @@
     blocks.forEach(function (b) { io.observe(b); });
   }
 
-  /* ── Destello de maná al pulsar ────────────────────────────────────────── */
+  /* ── Destello al pulsar ────────────────────────────────────────── */
   function initBurst() {
     if (reducedMotion) return;
-    $$('.btn, .to-top, .icon-btn, .grim-switch__btn, .grimoire__arrow').forEach(function (b) {
+    $$('.btn, .to-top, .icon-btn, .sky-switch__btn, .round-btn').forEach(function (b) {
       b.addEventListener('click', function (e) {
         var r = b.getBoundingClientRect();
         var s = Math.max(r.width, r.height) / 2;
@@ -707,8 +632,8 @@
     var year = $('#year');
     if (year) year.textContent = new Date().getFullYear();
 
-    initGrimoireSwitch();
-    initGrimoire();
+    initSkySwitch();
+    initCarousel();
     splitHeroTitle();
     initTicker();
     initRoleRotator();
