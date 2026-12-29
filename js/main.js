@@ -213,29 +213,6 @@
     });
   }
 
-  /* ── Ticker: duplica el contenido para un loop continuo ────────────────── */
-  function initTicker() {
-    var track = $('.ticker__track');
-    if (!track) return;
-    track.innerHTML += track.innerHTML;
-  }
-
-  /* ── Hero: hora local de Santiago en vivo ──────────────────────────────── */
-  function initClock() {
-    var el = $('#local-time');
-    if (!el || !window.Intl) return;
-    var fmt = new Intl.DateTimeFormat('es-CL', {
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Santiago'
-    });
-    function tick() {
-      var now = new Date();
-      el.textContent = fmt.format(now) + ' CLT';
-      el.setAttribute('datetime', now.toISOString());
-    }
-    tick();
-    setInterval(tick, 1000);
-  }
-
   /* ── Hero: rotador de texto que escribe y borra ────────────────────────── */
   function initRoleRotator() {
     var el = $('#role-rotator');
@@ -396,12 +373,23 @@
     open(items[0]);
   }
 
-  /* ── Proceso: la línea avanza con el scroll ────────────────────── */
+  /* ── Proceso: el vuelo avanza con el scroll ────────────────────── */
   function initProcess() {
     var process = $('#process');
     if (!process) return;
     var steps = $$('.process__step', process);
     var ticking = false;
+    var flight = $('#flight'), route = $('.flight__path'), plane = $('.flight__plane');
+    var len = route ? route.getTotalLength() : 0;
+
+    /* Avance de 0 a 1: pinta la ruta y mueve el avión sobre ella */
+    function fly(p) {
+      process.style.setProperty('--progress', p.toFixed(3));
+      if (!flight) return;
+      flight.style.setProperty('--progress', p.toFixed(3));
+      var at = len * (.02 + p * .955), a = route.getPointAtLength(at), b = route.getPointAtLength(at + 2);
+      plane.setAttribute('transform', 'translate(' + a.x + ' ' + a.y + ') rotate(' + Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + ')');
+    }
 
     function update() {
       ticking = false;
@@ -409,14 +397,14 @@
       var vh = window.innerHeight;
       var p = (vh * 0.85 - r.top) / (r.height + vh * 0.45);
       p = Math.max(0, Math.min(1, p));
-      process.style.setProperty('--progress', p.toFixed(3));
+      fly(p);
       steps.forEach(function (s, i) {
         s.classList.toggle('is-active', p >= i / steps.length + 0.02);
       });
     }
 
     if (reducedMotion) {
-      process.style.setProperty('--progress', '1');
+      fly(1);
       steps.forEach(function (s) { s.classList.add('is-active'); });
       return;
     }
@@ -517,27 +505,12 @@
         if (leaving) return;
         var r = rectOf(card);
         var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        card.style.transform = 'rotateY(' + (x - 0.5) * 10 + 'deg) rotateX(' + (0.5 - y) * 8 + 'deg) translateY(-6px)';
+        card.style.transform = 'rotateY(' + (x - 0.5) * 4 + 'deg) rotateX(' + (0.5 - y) * 4 + 'deg) translateY(-6px)';
         card.style.setProperty('--gx', x * 100 + '%');
         card.style.setProperty('--gy', y * 100 + '%');
       }), { passive: true });
       card.addEventListener('mouseleave', function () { leaving = true; card.style.transform = ''; });
     });
-
-    // Inclinación del editor
-    var editor = $('#editor');
-    if (editor) {
-      var wrap = editor.parentElement;
-      var edLeaving = false;
-      wrap.addEventListener('mouseenter', function () { edLeaving = false; rectCache.delete(editor); });
-      wrap.addEventListener('mousemove', perFrame(function (e) {
-        if (edLeaving) return;
-        var r = rectOf(editor);
-        var x = (e.clientX - r.left) / r.width - 0.5, y = 0.5 - (e.clientY - r.top) / r.height;
-        editor.style.transform = 'perspective(900px) rotateY(' + x * 6 + 'deg) rotateX(' + y * 4 + 'deg)';
-      }), { passive: true });
-      wrap.addEventListener('mouseleave', function () { edLeaving = true; editor.style.transform = ''; });
-    }
 
     // Botones magnéticos
     $$('[data-magnetic]').forEach(function (b) {
@@ -554,7 +527,7 @@
   /* ── Pausa las animaciones CSS de las secciones fuera de pantalla ──────── */
   function initOffscreenPause() {
     if (!('IntersectionObserver' in window)) return;
-    var blocks = $$('main > section, main > .ticker');
+    var blocks = $$('main > section');
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { e.target.classList.toggle('is-paused', !e.isIntersecting); });
     }, { rootMargin: '150px 0px' });
@@ -631,7 +604,7 @@
       }).catch(function () {
         show('err', '✗ Error al enviar. Escríbeme directo por WhatsApp.');
         btn.disabled = false;
-        label.textContent = 'Enviar mensaje';
+        label.textContent = 'Enviar a torre';
       });
     });
   }
@@ -655,9 +628,7 @@
     initMenu();
     initCarousel();
     splitHeroTitle();
-    initTicker();
     initRoleRotator();
-    initClock();
     initTabs();
     initReveal();
     initCounters();

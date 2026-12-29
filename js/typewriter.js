@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  var GROUP = '.project, .stack-card, .editor';
+  var GROUP = '.project';
   var ABORT = {};
 
   function textNodes(root) {
